@@ -83,6 +83,7 @@ Only present on sites that run Gravity Forms; `get_definitions()` returns empty 
 | `gravityforms/list-feeds` | Every add-on feed on a form (WooCommerce order feed, payment gateway, etc.), regardless of which add-on owns it | Read | Off |
 | `gravityforms/list-addons` | Every active Gravity Forms add-on site-wide | Read | Off |
 | `gravityforms/update-entry` | Set field values (e.g. an admin-only Status), add a note, or move an entry between active and spam. Cannot delete or trash. `dry_run` | Write | Off |
+| `gravityforms/update-notification` | Change a notification's Send To, From, From Name, Reply To, CC, BCC, subject, or on/off. Not the body or routing rules. `dry_run` | Write | Off |
 
 `gravityforms/get-form`'s `notifications` section is the direct answer to "who gets emailed and when a form is submitted"; `confirmations` shows whether submission redirects to another page rather than just displaying a message. There is deliberately no resend-notifications ability — that action replays a form's configured notification to whatever recipients are configured *today*, for entries that already ran once, and a mis-scoped bulk resend is exactly the kind of surprise this plugin exists to prevent, not enable.
 
@@ -260,6 +261,7 @@ Deliberately not built:
 
 ## Version history
 
+- `1.10.0` - `gravityforms/update-notification`: change a notification's addressing, subject or on/off state, with `dry_run`. Notifications were readable but every fix had to be done by hand in wp-admin. Addresses are validated first, since Gravity Forms saves a malformed one silently.
 - `1.9.0` - GeoDirectory abilities: `fdj/get-listing`, `fdj/update-listing`, `fdj/list-listing-fields`, `fdj/add-listing-field-option`, `fdj/geocode-address`. Listing fields live in GeoDirectory's own table, invisible to every other ability. `update-listing` verifies its own writes because GeoDirectory can undo them without an error.
 - `1.9.1` - Bridge now sends the `MCP-Protocol-Version` header on every request after initialize. Newer MCP Adapter releases reject requests without it ("MCP-Protocol-Version header is required"), so connectors failed to list tools. Installed `.mcpb` connectors must be re-downloaded.
 - `1.8.0` - user abilities: `fdj/create-user`, `fdj/list-users`, `fdj/send-password-reset`, `fdj/set-post-author`, and an optional `author` on `fdj/create-post`. A build could make the listing but not the person who owns it, so every directory import stopped at wp-admin. No password is ever taken or returned; WordPress's own new-user email carries the set-password link.

@@ -14,8 +14,10 @@
  * appears in the settings screen, and register() registers nothing.
  *
  * Read-only by design, matching this plugin's default posture, with one
- * narrow exception: gravityforms/update-entry (1.7.0) lets an agent record
- * what it did with a submission (a status field, a note, active vs spam).
+ * narrow exceptions: gravityforms/update-entry (1.7.0) lets an agent record
+ * what it did with a submission (a status field, a note, active vs spam), and
+ * gravityforms/update-notification (1.10.0) changes a notification's
+ * addressing, subject and on/off state, never its body or routing rules.
  * It cannot delete, trash, resend or submit. In
  * particular, there is deliberately no "resend notifications" ability here:
  * that action replays a form's configured notification for entries that
@@ -307,6 +309,65 @@ class FDJ_MCP_GravityForms {
 				),
 				'execute_callback'    => array( __CLASS__, 'execute_update_entry' ),
 				'permission_callback' => array( __CLASS__, 'can_edit_gf_entries' ),
+			),
+
+			'gravityforms/update-notification' => array(
+				'is_write'            => true,
+				'requires'            => 'gravityforms',
+				'label'               => 'Update Gravity Forms Notification',
+				'description'         => 'Change who one form notification is sent to and from: Send To, From Email, From Name, Reply To, CC, BCC, subject, and on/off. Find the notification_id with gravityforms/get-form (sections: ["notifications"]). Setting "to" makes the notification a plain email notification (toType "email"), replacing any routing or send-to-field setting. Merge tags such as {admin_email} or {Email:3} are allowed anywhere an address goes. Cannot edit the message body, conditional logic, or routing rules, and cannot create, delete or resend notifications. Only the keys you pass change. Run with dry_run first.',
+				'category'            => 'site',
+				'annotations'         => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+				'input_schema'        => array(
+					'type'       => 'object',
+					'properties' => array(
+						'form_id'         => array(
+							'type'        => 'integer',
+							'description' => 'The Gravity Forms form ID.',
+						),
+						'notification_id' => array(
+							'type'        => 'string',
+							'description' => 'The notification\'s id from gravityforms/get-form, e.g. "5f10e6359b253".',
+						),
+						'changes'         => array(
+							'type'                 => 'object',
+							'description'          => 'Keys to set. Allowed: to, from, fromName, replyTo, cc, bcc, subject (strings) and isActive (boolean). Addresses can be comma-separated and may be merge tags.',
+							'properties'           => array(
+								'to'       => array( 'type' => 'string' ),
+								'from'     => array( 'type' => 'string' ),
+								'fromName' => array( 'type' => 'string' ),
+								'replyTo'  => array( 'type' => 'string' ),
+								'cc'       => array( 'type' => 'string' ),
+								'bcc'      => array( 'type' => 'string' ),
+								'subject'  => array( 'type' => 'string' ),
+								'isActive' => array( 'type' => 'boolean' ),
+							),
+							'additionalProperties' => false,
+						),
+						'dry_run'         => array(
+							'type'        => 'boolean',
+							'description' => 'Report what would change without saving anything.',
+							'default'     => false,
+						),
+					),
+					'required'   => array( 'form_id', 'notification_id', 'changes' ),
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'form_id'         => array( 'type' => 'integer' ),
+						'notification_id' => array( 'type' => 'string' ),
+						'name'            => array( 'type' => 'string' ),
+						'dry_run'         => array( 'type' => 'boolean' ),
+						'changes'         => array( 'type' => 'array' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'execute_update_notification' ),
+				'permission_callback' => array( __CLASS__, 'can_view_gf_forms' ),
 			),
 
 			'gravityforms/list-feeds' => array(
@@ -879,6 +940,103 @@ class FDJ_MCP_GravityForms {
 			'fields'     => $changes,
 			'status'     => $status_change,
 			'note_added' => $dry_run ? ( '' !== $note ) : $note_added,
+		);
+	}
+
+	/**
+	 * Change the addressing (to/from/reply-to/cc/bcc), subject, or on/off state of one notification.
+	 *
+	 * @param array $input Ability input.
+	 * @return array|WP_Error
+	 */
+	public static function execute_update_notification( $input = array() ) {
+		$form_id = isset( $input['form_id'] ) ? (int) $input['form_id'] : 0;
+		$nid     = isset( $input['notification_id'] ) ? (string) $input['notification_id'] : '';
+		$dry_run = ! empty( $input['dry_run'] );
+		$changes = isset( $input['changes'] ) && is_array( $input['changes'] ) ? $input['changes'] : array();
+
+		$form = self::get_form_or_error( $form_id );
+		if ( is_wp_error( $form ) ) {
+			return $form;
+		}
+
+		$notifications = isset( $form['notifications'] ) && is_array( $form['notifications'] ) ? $form['notifications'] : array();
+		if ( ! isset( $notifications[ $nid ] ) ) {
+			return new WP_Error(
+				'fdj_gf_notification_not_found',
+				sprintf( 'Form %d has no notification with id "%s". Use gravityforms/get-form with sections ["notifications"] to see the ids.', $form_id, $nid )
+			);
+		}
+
+		$allowed = array( 'to', 'from', 'fromName', 'replyTo', 'cc', 'bcc', 'subject', 'isActive' );
+		$unknown = array_diff( array_keys( $changes ), $allowed );
+		if ( $unknown ) {
+			return new WP_Error(
+				'fdj_gf_bad_notification_key',
+				sprintf( 'Cannot change "%s". Allowed keys: %s.', implode( '", "', $unknown ), implode( ', ', $allowed ) )
+			);
+		}
+		if ( empty( $changes ) ) {
+			return new WP_Error( 'fdj_gf_no_changes', 'Pass at least one key in "changes".' );
+		}
+
+		// Every address must be a valid email or a merge tag. A malformed address saves
+		// without complaint in Gravity Forms and the notification then silently never arrives.
+		foreach ( array( 'to', 'from', 'replyTo', 'cc', 'bcc' ) as $key ) {
+			if ( ! isset( $changes[ $key ] ) || '' === trim( (string) $changes[ $key ] ) ) {
+				continue;
+			}
+			foreach ( array_map( 'trim', explode( ',', (string) $changes[ $key ] ) ) as $addr ) {
+				if ( '' === $addr || is_email( $addr ) || preg_match( '/^\{[^{}]+\}$/', $addr ) ) {
+					continue;
+				}
+				return new WP_Error( 'fdj_gf_bad_address', sprintf( '"%s" in %s is not a valid email address or merge tag.', $addr, $key ) );
+			}
+		}
+		if ( isset( $changes['to'] ) && '' === trim( (string) $changes['to'] ) ) {
+			return new WP_Error( 'fdj_gf_empty_to', '"to" cannot be empty: the notification would have no recipient.' );
+		}
+
+		$n    = $notifications[ $nid ];
+		$diff = array();
+		foreach ( $changes as $key => $value ) {
+			$new = 'isActive' === $key ? (bool) $value : trim( (string) $value );
+			$old = 'isActive' === $key ? ( isset( $n['isActive'] ) ? (bool) $n['isActive'] : true ) : (string) rgar( $n, $key );
+			if ( 'to' === $key ) {
+				$old_type = rgar( $n, 'toType' );
+				if ( 'email' !== $old_type ) {
+					$diff[] = array( 'key' => 'toType', 'old' => (string) $old_type, 'new' => 'email' );
+				}
+				if ( $old === $new && 'email' === $old_type ) {
+					continue;
+				}
+				$n['toType']  = 'email';
+				$n['to']      = $new;
+				$n['toEmail'] = $new;
+				$diff[]       = array( 'key' => 'to', 'old' => $old, 'new' => $new );
+				continue;
+			}
+			if ( $old === $new ) {
+				continue;
+			}
+			$n[ $key ] = $new;
+			$diff[]    = array( 'key' => $key, 'old' => $old, 'new' => $new );
+		}
+
+		if ( $diff && ! $dry_run ) {
+			$form['notifications'][ $nid ] = $n;
+			$result                        = GFAPI::update_form( $form );
+			if ( is_wp_error( $result ) || false === $result ) {
+				return new WP_Error( 'fdj_gf_update_failed', sprintf( 'Could not save notification "%s" on form %d.', $nid, $form_id ) );
+			}
+		}
+
+		return array(
+			'form_id'         => $form_id,
+			'notification_id' => $nid,
+			'name'            => (string) rgar( $n, 'name' ),
+			'dry_run'         => $dry_run,
+			'changes'         => $diff,
 		);
 	}
 

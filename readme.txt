@@ -4,7 +4,7 @@ Tags: mcp, ai, claude, abilities, rest-api
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.9.1
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,10 @@ On WordPress 6.9 and 7.0 an ability must set `meta.show_in_rest` and `meta.mcp.p
 Check the Basic auth row in the health panel. Some hosts pass the Authorization header but never populate PHP_AUTH_USER, which is the only thing core reads. The bundled shim handles that case.
 
 == Changelog ==
+
+= 1.10.0 =
+* New: gravityforms/update-notification. Changes one notification's Send To, From Email, From Name, Reply To, CC, BCC, subject, or on/off state, with dry_run. Until now notifications were readable but every fix to them (a form still mailing {admin_email}, a missing From address) had to be done by hand in wp-admin, one form at a time. Addresses are checked before saving, because Gravity Forms saves a malformed address without complaint and the email then never arrives. Setting "to" makes the notification a plain email notification, replacing routing or send-to-field. It cannot edit the message body, conditional logic or routing rules, and cannot create, delete or resend a notification. Permission is gravityforms_edit_forms, falling back to manage_options.
+* Existing installs: off until enabled under Tools > Claude MCP.
 
 = 1.9.0 =
 * New: fdj/get-listing, fdj/update-listing, fdj/list-listing-fields, fdj/add-listing-field-option and fdj/geocode-address, active only on sites running GeoDirectory. A listing keeps almost nothing in post meta - the address, coordinates, package and every custom field live in GeoDirectory's own table - so until now a listing read through this plugin looked like a title and a description with the visible address nowhere, and nothing could write one at all.
