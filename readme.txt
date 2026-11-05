@@ -4,7 +4,7 @@ Tags: mcp, ai, claude, abilities, rest-api
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,12 @@ On WordPress 6.9 and 7.0 an ability must set `meta.show_in_rest` and `meta.mcp.p
 Check the Basic auth row in the health panel. Some hosts pass the Authorization header but never populate PHP_AUTH_USER, which is the only thing core reads. The bundled shim handles that case.
 
 == Changelog ==
+
+= 1.11.0 =
+* New: fdj/update-post-fields. Changes a post's title, slug, status or excerpt without touching its content. Renaming a page or fixing its slug used to mean sending the whole body back through fdj/update-post-content, tens of kilobytes on an Avada page, just to change one line; slugs could not be changed at all. Found renaming a front page still titled after the Avada demo it came from.
+* New: fdj/list-redirects, fdj/create-redirect and fdj/delete-redirect, active only on sites running the free Redirection plugin. A slug change or a merge of duplicate posts is only safe with a redirect from the old address, and that was the one step of an SEO cleanup still done by hand. Plain URL-to-URL redirects only: no regex, the homepage can never be a source, a source equal to its target is refused, and a source that already has a redirect is refused rather than duplicated. Redirection stores redirects in the database, so they work on hosts that ignore .htaccess, and every one stays visible and editable under Tools > Redirection.
+* Fix: fdj/delete-post reported "WordPress declined to delete that post" for a delete that had worked, when another plugin's pre_trash_post hook changed the return value. It now checks whether the post is actually in the trash (or gone, with force) and reports that.
+* Existing installs: the new abilities are off until enabled under Tools > Claude MCP.
 
 = 1.10.0 =
 * New: gravityforms/update-notification. Changes one notification's Send To, From Email, From Name, Reply To, CC, BCC, subject, or on/off state, with dry_run. Until now notifications were readable but every fix to them (a form still mailing {admin_email}, a missing From address) had to be done by hand in wp-admin, one form at a time. Addresses are checked before saving, because Gravity Forms saves a malformed address without complaint and the email then never arrives. Setting "to" makes the notification a plain email notification, replacing routing or send-to-field. It cannot edit the message body, conditional logic or routing rules, and cannot create, delete or resend a notification. Permission is gravityforms_edit_forms, falling back to manage_options.

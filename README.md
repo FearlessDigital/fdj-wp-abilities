@@ -261,6 +261,7 @@ Deliberately not built:
 
 ## Version history
 
+- `1.11.0` - `fdj/update-post-fields` (title, slug, status, excerpt without touching content) and `fdj/list-redirects` / `fdj/create-redirect` / `fdj/delete-redirect` on sites running Redirection. Fix: `fdj/delete-post` no longer reports a failure for a delete that worked.
 - `1.10.0` - `gravityforms/update-notification`: change a notification's addressing, subject or on/off state, with `dry_run`. Notifications were readable but every fix had to be done by hand in wp-admin. Addresses are validated first, since Gravity Forms saves a malformed one silently.
 - `1.9.0` - GeoDirectory abilities: `fdj/get-listing`, `fdj/update-listing`, `fdj/list-listing-fields`, `fdj/add-listing-field-option`, `fdj/geocode-address`. Listing fields live in GeoDirectory's own table, invisible to every other ability. `update-listing` verifies its own writes because GeoDirectory can undo them without an error.
 - `1.9.1` - Bridge now sends the `MCP-Protocol-Version` header on every request after initialize. Newer MCP Adapter releases reject requests without it ("MCP-Protocol-Version header is required"), so connectors failed to list tools. Installed `.mcpb` connectors must be re-downloaded.

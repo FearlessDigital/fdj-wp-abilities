@@ -627,6 +627,63 @@ class FDJ_MCP_Abilities {
 				'permission_callback' => array( __CLASS__, 'can_edit_post' ),
 			),
 
+			'fdj/update-post-fields' => array(
+				'is_write'            => true,
+				'label'               => 'Update Post Fields',
+				'description'         => 'Change a post or page\'s title, slug, status or excerpt without touching its content. Use this instead of fdj/update-post-content whenever the body should stay as it is: renaming a page, fixing a slug, unpublishing a draft-quality page, or setting an excerpt. A changed slug on a published post breaks every link to the old address, so check fdj/search-content for the old slug first and add a redirect with fdj/create-redirect where available. Run with dry_run first.',
+				'category'            => 'site',
+				'annotations'         => array(
+					'readonly'    => false,
+					'destructive' => false,
+					'idempotent'  => true,
+				),
+				'input_schema'        => array(
+					'type'       => 'object',
+					'properties' => array(
+						'post_id'           => array(
+							'type'        => 'integer',
+							'description' => 'The post or page ID to update.',
+						),
+						'title'             => array(
+							'type'        => 'string',
+							'description' => 'New post title.',
+						),
+						'slug'              => array(
+							'type'        => 'string',
+							'description' => 'New slug (post_name). Sanitized the way WordPress does it; if it is taken WordPress adds a numeric suffix, and the result reports the slug actually saved.',
+						),
+						'status'            => array(
+							'type'        => 'string',
+							'enum'        => array( 'draft', 'pending', 'publish', 'private' ),
+							'description' => 'New post status.',
+						),
+						'excerpt'           => array(
+							'type'        => 'string',
+							'description' => 'New excerpt. An empty string clears it.',
+						),
+						'expected_modified' => $expected_modified,
+						'dry_run'           => array(
+							'type'        => 'boolean',
+							'description' => 'Report what would change without saving. Defaults to false.',
+							'default'     => false,
+						),
+					),
+					'required'   => array( 'post_id' ),
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'post_id'  => array( 'type' => 'integer' ),
+						'before'   => array( 'type' => 'object' ),
+						'after'    => array( 'type' => 'object' ),
+						'modified' => array( 'type' => 'string' ),
+						'dry_run'  => array( 'type' => 'boolean' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'execute_update_post_fields' ),
+				'permission_callback' => array( __CLASS__, 'can_edit_post' ),
+			),
+
 			'fdj/create-post' => array(
 				'is_write'            => true,
 				'label'               => 'Create Post or Page',
@@ -2113,6 +2170,110 @@ class FDJ_MCP_Abilities {
 	}
 
 	/**
+	 * Change title, slug, status or excerpt without touching post_content.
+	 *
+	 * fdj/update-post-content requires the whole body, which on a page-builder
+	 * page is tens of kilobytes that have to round-trip through the agent
+	 * untouched just to rename the page. This writes only the fields named.
+	 *
+	 * @param array $input Ability input.
+	 * @return array|WP_Error
+	 */
+	public static function execute_update_post_fields( $input = array() ) {
+		$post = get_post( (int) $input['post_id'] );
+
+		if ( ! $post ) {
+			return new WP_Error( 'fdj_not_found', 'No post or page found with that ID.' );
+		}
+
+		$stale = self::check_not_stale( $post, $input );
+
+		if ( is_wp_error( $stale ) ) {
+			return $stale;
+		}
+
+		$snapshot = function ( $p ) {
+			return array(
+				'title'   => $p->post_title,
+				'slug'    => $p->post_name,
+				'status'  => $p->post_status,
+				'excerpt' => $p->post_excerpt,
+				'url'     => (string) get_permalink( $p ),
+			);
+		};
+
+		$update = array( 'ID' => $post->ID );
+
+		if ( isset( $input['title'] ) ) {
+			$update['post_title'] = (string) $input['title'];
+		}
+
+		if ( isset( $input['slug'] ) ) {
+			$slug = sanitize_title( (string) $input['slug'] );
+
+			if ( '' === $slug ) {
+				return new WP_Error( 'fdj_bad_slug', 'That slug is empty once sanitized.' );
+			}
+
+			$update['post_name'] = $slug;
+		}
+
+		if ( isset( $input['status'] ) ) {
+			$update['post_status'] = (string) $input['status'];
+		}
+
+		if ( isset( $input['excerpt'] ) ) {
+			$update['post_excerpt'] = (string) $input['excerpt'];
+		}
+
+		if ( 1 === count( $update ) ) {
+			return new WP_Error( 'fdj_nothing_to_do', 'Pass at least one of title, slug, status or excerpt.' );
+		}
+
+		if ( ! empty( $input['dry_run'] ) ) {
+			return array(
+				'post_id' => $post->ID,
+				'before'  => $snapshot( $post ),
+				'after'   => array_merge(
+					$snapshot( $post ),
+					array_filter(
+						array(
+							'title'   => isset( $update['post_title'] ) ? $update['post_title'] : null,
+							'slug'    => isset( $update['post_name'] ) ? $update['post_name'] : null,
+							'status'  => isset( $update['post_status'] ) ? $update['post_status'] : null,
+							'excerpt' => isset( $update['post_excerpt'] ) ? $update['post_excerpt'] : null,
+						),
+						function ( $v ) {
+							return null !== $v;
+						}
+					)
+				),
+				'dry_run' => true,
+			);
+		}
+
+		$before = $snapshot( $post );
+
+		// wp_update_post() unslashes its input; slash so a title with a quote survives.
+		$result = wp_update_post( wp_slash( $update ), true );
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		clean_post_cache( $post->ID );
+		$updated = get_post( $post->ID );
+
+		return array(
+			'post_id'  => $post->ID,
+			'before'   => $before,
+			'after'    => $snapshot( $updated ),
+			'modified' => $updated->post_modified,
+			'dry_run'  => false,
+		);
+	}
+
+	/**
 	 * Create a post or page.
 	 *
 	 * @param array $input Ability input.
@@ -2745,6 +2906,19 @@ class FDJ_MCP_Abilities {
 
 		$force  = ! empty( $input['force'] );
 		$result = $force ? wp_delete_post( $post->ID, true ) : wp_trash_post( $post->ID );
+
+		/*
+		 * Judge by the outcome, not the return value. A plugin hooked to
+		 * pre_trash_post / pre_delete_post can make these return false after
+		 * the post was in fact trashed, which used to report a failure for a
+		 * delete that had worked.
+		 */
+		clean_post_cache( $post->ID );
+		$now = get_post( $post->ID );
+
+		if ( $force ? ( null === $now ) : ( $now && 'trash' === $now->post_status ) ) {
+			$result = true;
+		}
 
 		if ( ! $result ) {
 			return new WP_Error( 'fdj_delete_failed', 'WordPress declined to delete that post.' );
