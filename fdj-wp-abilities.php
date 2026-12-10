@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FDJ WordPress Abilities for MCP
  * Description:       Self-contained MCP toolkit for WordPress. Registers page/post abilities, repairs Application Password auth on nginx/PHP-FPM hosts, and adds one-click connection setup, a health panel, and an audit log. Upload, activate, go.
- * Version:           1.11.0
+ * Version:           1.12.0
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Fearless Digital Journey
@@ -28,7 +28,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FDJ_MCP_VERSION', '1.11.0' );
+define( 'FDJ_MCP_VERSION', '1.12.0' );
 define( 'FDJ_MCP_FILE', __FILE__ );
 define( 'FDJ_MCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FDJ_MCP_OPTION', 'fdj_mcp_settings' );
@@ -105,6 +105,7 @@ require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-gravityforms.php';
 require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-users.php';
 require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-geodirectory.php';
 require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-redirects.php';
+require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-avada.php';
 require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-health.php';
 require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-audit.php';
 require_once FDJ_MCP_DIR . 'includes/class-fdj-mcp-bundle.php';
@@ -179,7 +180,8 @@ function fdj_mcp_all_ability_definitions() {
 		FDJ_MCP_GravityForms::get_definitions(),
 		FDJ_MCP_Users::get_definitions(),
 		FDJ_MCP_GeoDirectory::get_definitions(),
-		FDJ_MCP_Redirects::get_definitions()
+		FDJ_MCP_Redirects::get_definitions(),
+		FDJ_MCP_Avada::get_definitions()
 	);
 }
 
@@ -243,6 +245,7 @@ FDJ_MCP_GravityForms::init();
 FDJ_MCP_Users::init();
 FDJ_MCP_GeoDirectory::init();
 FDJ_MCP_Redirects::init();
+FDJ_MCP_Avada::init();
 FDJ_MCP_Health::init();
 FDJ_MCP_Audit::init();
 FDJ_MCP_Bundle::init();

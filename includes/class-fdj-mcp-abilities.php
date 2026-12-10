@@ -33,7 +33,7 @@ class FDJ_MCP_Abilities {
 	 * to this allowlist, so a generic "read an option" capability can never become
 	 * a way to read a stored credential or API key.
 	 */
-	const SAFE_OPTION_PREFIXES = array( 'widget_', 'sidebars_widgets', 'fusion_options', 'theme_mods_', 'avada_' );
+	const SAFE_OPTION_PREFIXES = array( 'widget_', 'sidebars_widgets', 'fusion_options', 'fusion_builder_settings', 'theme_mods_', 'avada_' );
 
 	/**
 	 * Hook registration.
@@ -317,7 +317,7 @@ class FDJ_MCP_Abilities {
 			'fdj/list-options' => array(
 				'is_write'            => false,
 				'label'               => 'List Site Options by Name',
-				'description'         => 'Find WordPress option names matching a search term, restricted to theme and widget configuration (widget_*, sidebars_widgets, fusion_options, theme_mods_*, avada_*). Use this to locate where a global setting actually lives, such as a footer widget or an Avada Theme Options field, before reading it with fdj/get-option. Cannot see unrelated options like credentials or API keys; those are out of scope by design, not filtered after the fact.',
+				'description'         => 'Find WordPress option names matching a search term, restricted to theme and widget configuration (widget_*, sidebars_widgets, fusion_options, fusion_builder_settings, theme_mods_*, avada_*). Use this to locate where a global setting actually lives, such as a footer widget or an Avada Theme Options field, before reading it with fdj/get-option. Cannot see unrelated options like credentials or API keys; those are out of scope by design, not filtered after the fact.',
 				'category'            => 'site',
 				'annotations'         => array(
 					'readonly'    => true,
@@ -351,7 +351,7 @@ class FDJ_MCP_Abilities {
 			'fdj/get-option' => array(
 				'is_write'            => false,
 				'label'               => 'Get Site Option',
-				'description'         => 'Read one WordPress option by its exact name, restricted to theme and widget configuration (widget_*, sidebars_widgets, fusion_options, theme_mods_*, avada_*). This is how Avada Theme Options and classic footer/sidebar widgets are read, since both live in wp_options rather than the post table and nothing above this ability can see them. Run fdj/list-options first if the exact name is not already known.',
+				'description'         => 'Read one WordPress option by its exact name, restricted to theme and widget configuration (widget_*, sidebars_widgets, fusion_options, fusion_builder_settings, theme_mods_*, avada_*). This is how Avada Theme Options and classic footer/sidebar widgets are read, since both live in wp_options rather than the post table and nothing above this ability can see them. Run fdj/list-options first if the exact name is not already known.',
 				'category'            => 'site',
 				'annotations'         => array(
 					'readonly'    => true,
@@ -916,7 +916,7 @@ class FDJ_MCP_Abilities {
 			'fdj/replace-in-option' => array(
 				'is_write'            => true,
 				'label'               => 'Replace Text Inside a Site Option',
-				'description'         => 'Find and replace a literal string inside one string field of a WordPress option, restricted to the same safe prefixes as fdj/get-option (widget_*, sidebars_widgets, fusion_options, theme_mods_*, avada_*). Options like widget_text or fusion_options are nested arrays, not a single string, so "path" says which field to edit, e.g. ["277991649","text"] to reach one footer text widget\'s body, or ["footer_text"] for an Avada Theme Options field. Only that one field changes; everything else in the option is written back exactly as read. Run with dry_run first.',
+				'description'         => 'Find and replace a literal string inside one string field of a WordPress option, restricted to the same safe prefixes as fdj/get-option (widget_*, sidebars_widgets, fusion_options, fusion_builder_settings, theme_mods_*, avada_*). Options like widget_text or fusion_options are nested arrays, not a single string, so "path" says which field to edit, e.g. ["277991649","text"] to reach one footer text widget\'s body, or ["footer_text"] for an Avada Theme Options field. Only that one field changes; everything else in the option is written back exactly as read. Run with dry_run first.',
 				'category'            => 'site',
 				'annotations'         => array(
 					'readonly'    => false,
@@ -1006,7 +1006,7 @@ class FDJ_MCP_Abilities {
 			'fdj/set-option-value' => array(
 				'is_write'            => true,
 				'label'               => 'Set a Value Inside a Site Option',
-				'description'         => 'Write one value at a given path inside an allowlisted option (widget_*, sidebars_widgets, fusion_options, theme_mods_*, avada_*), creating any missing keys along the way. This is the companion to fdj/replace-in-option, which can only rewrite a string that is already there: on a fresh site Avada Theme Options is an almost empty array, so nearly every global setting has to be created rather than found and replaced. Pass an empty path to replace the whole option. Use expect_current to refuse the write if the value is not what you last read. Run with dry_run first.',
+				'description'         => 'Write one value at a given path inside an allowlisted option (widget_*, sidebars_widgets, fusion_options, fusion_builder_settings, theme_mods_*, avada_*), creating any missing keys along the way. This is the companion to fdj/replace-in-option, which can only rewrite a string that is already there: on a fresh site Avada Theme Options is an almost empty array, so nearly every global setting has to be created rather than found and replaced. Pass an empty path to replace the whole option. Use expect_current to refuse the write if the value is not what you last read. Run with dry_run first.',
 				'category'            => 'site',
 				'annotations'         => array(
 					'readonly'    => false,
