@@ -4,7 +4,7 @@ Tags: mcp, ai, claude, abilities, rest-api
 Requires at least: 6.9
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,13 @@ On WordPress 6.9 and 7.0 an ability must set `meta.show_in_rest` and `meta.mcp.p
 Check the Basic auth row in the health panel. Some hosts pass the Authorization header but never populate PHP_AUTH_USER, which is the only thing core reads. The bundled shim handles that case.
 
 == Changelog ==
+
+= 1.12.0 =
+* New: fdj/avada-elements. Lists Avada Builder elements with their on/off state and enables or disables them by tag. Unknown tags are refused, and disabling an element still used in content is refused unless allow_in_use is set. Found on a site where the Checklist and Code Block elements were off and pages printed raw shortcodes.
+* New: fdj/avada-element-schema. The attribute names an element really accepts, with types, defaults, choices, responsive variants and hover states, read from Avada's own element map. Avada ignores a misspelled attribute without any error.
+* New: fdj/avada-options. Reads Global Options with Avada's default when a key was never saved, writes several paths in one save (two saves in one request revert each other), and searches the options schema by label so a UI setting maps to its key without a manual save.
+* All three validate names against Avada's live registries, read every write back and report verified, then reset Avada caches.
+* Changed: fusion_builder_settings added to the option allowlist.
 
 = 1.11.0 =
 * New: fdj/update-post-fields. Changes a post's title, slug, status or excerpt without touching its content. Renaming a page or fixing its slug used to mean sending the whole body back through fdj/update-post-content, tens of kilobytes on an Avada page, just to change one line; slugs could not be changed at all. Found renaming a front page still titled after the Avada demo it came from.

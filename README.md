@@ -68,6 +68,18 @@ Enough to stand a site up from nothing, rather than only edit one that already e
 | `fdj/upload-media-data` | Create an attachment from base64 content, for files not published anywhere | Write | Off |
 | `fdj/delete-post` | Trash a post/page; `force` for permanent delete | Write | Off |
 
+### Avada control (1.12.0)
+
+General-purpose Avada access, read live from Avada's own registries, so an element, attribute or Global Option that Avada adds later works with no plugin change. All need Avada, `manage_options`, and ship Off.
+
+| Ability ID | What it does | Type | Default |
+|---|---|---|---|
+| `fdj/avada-elements` | `list` builder elements with tag, name and on/off; `enable` / `disable` by tag. Unknown tags are refused with suggestions; disabling an element still used in content is refused unless `allow_in_use`. Reads back, resets caches | Write | Off |
+| `fdj/avada-element-schema` | The real attribute names one element accepts (including containers and columns): types, defaults, choices, responsive variants (`margin_bottom_small`), hover-state names | Read | Off |
+| `fdj/avada-options` | Global Options: `get` paths with Avada's default when never saved, `set` several paths in one write with read-back `verified`, `schema` search by key, label or section | Write | Off |
+
+`fusion_builder_settings` joins the option allowlist, so `fdj/get-option` can read the Builder settings directly too.
+
 Every ability checks WordPress capabilities (`edit_post`, `edit_posts`, `create_posts`) through its `permission_callback`, so access is bounded by whichever user authenticates the connection. There is no bypass of core capability checks. Writes ship disabled so a freshly activated site can read and nothing more until someone decides otherwise.
 
 ### Gravity Forms
@@ -261,6 +273,7 @@ Deliberately not built:
 
 ## Version history
 
+- `1.12.0` - Avada control: `fdj/avada-elements` (Builder > Elements on/off; a disabled element prints raw shortcodes), `fdj/avada-element-schema` (real attribute names, since Avada ignores a wrong one silently), `fdj/avada-options` (Global Options get with defaults, multi-path set in one write, schema search by label). All validate names against Avada's live registry and verify writes by reading back. `fusion_builder_settings` added to the option allowlist.
 - `1.11.0` - `fdj/update-post-fields` (title, slug, status, excerpt without touching content) and `fdj/list-redirects` / `fdj/create-redirect` / `fdj/delete-redirect` on sites running Redirection. Fix: `fdj/delete-post` no longer reports a failure for a delete that worked.
 - `1.10.0` - `gravityforms/update-notification`: change a notification's addressing, subject or on/off state, with `dry_run`. Notifications were readable but every fix had to be done by hand in wp-admin. Addresses are validated first, since Gravity Forms saves a malformed one silently.
 - `1.9.0` - GeoDirectory abilities: `fdj/get-listing`, `fdj/update-listing`, `fdj/list-listing-fields`, `fdj/add-listing-field-option`, `fdj/geocode-address`. Listing fields live in GeoDirectory's own table, invisible to every other ability. `update-listing` verifies its own writes because GeoDirectory can undo them without an error.
